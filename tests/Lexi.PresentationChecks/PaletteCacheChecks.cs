@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Lexi;
@@ -61,6 +62,24 @@ internal static partial class Program
             "repeated cache reads never promote model IPA to dictionary provenance or require a local hit");
         Check(progress.Current is {Busy:false} && ((TextBlock)main.FindName("LookupStatus")).Text.Contains("缓存"),
             "restored query is immediately stable and explicitly marked as cached");
+        var other = sense with { Chinese = "另一种释义", English = "An alternate definition." };
+        foreach (var (query, englishFirst) in new[] { ("对抗性", true), ("adversarial", false) })
+        {
+            ModelAnswer[] models = [
+                answer with { Entry = entry with { Word = query } },
+                new(new("claude", "fixture"), ModelPhase.Complete, entry with { Word = query, Senses = [other] })
+            ];
+            var groups = SenseMerging.Group(models, new("fixture", [new("m0s0", "m1s0", "equivalent", 1)]));
+            main.RenderSavedDictionary(saved with { Query = query, Result = new(models, groups) }, request, new LookupTiming());
+            var panel = (Panel)main.FindName("AiPanel");
+            Contents(panel, true).OfType<ToggleButton>().Single(t => t.Tag is string key && key.EndsWith(":alternatives")).IsChecked = true;
+            var definitions = Contents(panel, true).OfType<TextBox>().Select(t => (t.Text, t.FontSize))
+                .Where(t => t.Text == sense.Chinese || t.Text == sense.English || t.Text == other.Chinese || t.Text == other.English);
+            var expected = new[] { sense, other }.SelectMany(s => new[] {
+                (englishFirst ? s.English : s.Chinese, 20d), (englishFirst ? s.Chinese : s.English, 18d)
+            });
+            Check(definitions.SequenceEqual(expected), $"restored {query} puts the target language first in both the sense and its alternative");
+        }
         main.ShowHistory();
     }
 }

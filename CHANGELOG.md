@@ -2,6 +2,8 @@
 
 ## Unreleased — major-version preparation
 
+- Bilingual sense rows now lead with the target language, including saved entries and alternate wordings. Chinese lookups put English first and English lookups put Chinese first on Windows, macOS and iOS.
+
 - Claude subscription lookup and translation now stream the schema-bound response and use the validated result from Claude Code. Invalid or interrupted responses finish with a readable error.
 
 - Chinese dictionary queries now show the English word or phrase for each generated sense and in the TL;DR. Saved entries without per-sense translations can immediately show an English excerpt from their original dictionary.

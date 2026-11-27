@@ -63,6 +63,14 @@ public partial class MainWindow
         return row;
     }
 
+    private void AddDefinitionLines(Panel parent, string key, string chinese, string english, bool englishFirst, double indent = 0)
+    {
+        var zh = Speakable(CompactText(chinese, englishFirst ? 18 : 20), key + ":chinese", indent);
+        var en = Speakable(CompactText(english, englishFirst ? 20 : 18), key + ":english", indent);
+        parent.Children.Add(englishFirst ? en : zh);
+        parent.Children.Add(englishFirst ? zh : en);
+    }
+
     // indent: how far disclosure bodies indent this sense, for the read-aloud speaker column.
     private void RenderSenseContent(Panel parent, SenseView sense, double indent = 0)
     {
@@ -73,8 +81,7 @@ public partial class MainWindow
             fullForm.Foreground = accentBrush; fullForm.ToolTip = "英文全称";
             parent.Children.Add(fullForm);
         }
-        parent.Children.Add(Speakable(CompactText(sense.Chinese, 20), sense.Key + ":chinese", indent));
-        parent.Children.Add(Speakable(CompactText(sense.English, 18), sense.Key + ":english", indent));
+        AddDefinitionLines(parent, sense.Key, sense.Chinese, sense.English, sense.EnglishFirst, indent);
         var controls = new WrapPanel { Margin = new(0,2,0,0) }; var details = new StackPanel();
         parent.Children.Add(controls); parent.Children.Add(details);
         if (!string.IsNullOrWhiteSpace(sense.Example) || !string.IsNullOrWhiteSpace(sense.ExampleChinese))

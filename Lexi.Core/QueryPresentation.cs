@@ -265,19 +265,19 @@ public sealed class QueryPresentation
         Snapshot = snapshot;
         ApplyQuickRead(snapshot, uncovered, finalized);
         baseQuickRead = QuickRead;
-        baseAnswers = BuildAnswers(snapshot, evidence, uncovered);
+        baseAnswers = BuildAnswers(snapshot, evidence, uncovered, Queries.HasChinese(query));
         Overlay();
     }
 
-    public static AnswersView BuildAnswers(LookupSnapshot snapshot, OnlineEntry? evidence, SpecialistReference[] uncovered)
+    public static AnswersView BuildAnswers(LookupSnapshot snapshot, OnlineEntry? evidence, SpecialistReference[] uncovered, bool englishFirst = false)
     {
         if (snapshot.Groups.Length == 0 && uncovered.Length == 0 && snapshot.Answers.All(a => a.Phase == ModelPhase.Offline))
             return new(true, [], [], [], [], "", OriginalsMode.Keep);
         var references = uncovered.Select((brief, i) => new ReferenceView("reference:" + brief.Word,
             $"{i + 1:00}  " + LexicalLabels.Usage(brief.Domain) + " · 资料摘要", brief.Expansion, brief.Chinese, brief.English,
-            "LeXi 根据原始资料整理；模型尚未提供对应释义。", brief.SourceName, brief.SourceUrl)).ToArray();
+            "LeXi 根据原始资料整理；模型尚未提供对应释义。", brief.SourceName, brief.SourceUrl, englishFirst)).ToArray();
         var senses = snapshot.Groups.Select((group, i) => Sense(group.Representative, $"{i + uncovered.Length + 1:00}", evidence,
-            group.Variants.Where(v => v.Id != group.Representative.Id).ToArray(), group.IncludesUsageVariants)).ToArray();
+            group.Variants.Where(v => v.Id != group.Representative.Id).ToArray(), group.IncludesUsageVariants, englishFirst)).ToArray();
         var notices = new List<NoticeView>();
         foreach (var answer in snapshot.Answers)
         {
@@ -303,7 +303,7 @@ public sealed class QueryPresentation
         candidate.EvidenceStatus == "source_based" ? "模型参考下列资料整理；释义与例句由模型生成。" :
         "这条解释由模型补充，现有词典原文不足以核对全部内容；这不表示释义错误。";
 
-    public static SenseView Sense(SenseCandidate candidate, string prefix, OnlineEntry? evidence, SenseCandidate[]? alternatives = null, bool usageVariants = false)
+    public static SenseView Sense(SenseCandidate candidate, string prefix, OnlineEntry? evidence, SenseCandidate[]? alternatives = null, bool usageVariants = false, bool englishFirst = false)
     {
         var sense = candidate.Sense;
         var usage = LexicalLabels.Usage(sense.Register);
@@ -325,8 +325,8 @@ public sealed class QueryPresentation
             numbers.Length == 0 && !candidate.Provisional ? "当前解释来自模型知识，未附可直接核对的资料。" : "",
             alternatives.Length > 0 ? "资料链接包含同义项的其他表述所引用的内容。" : "",
             numbers.Length > 0 ? $"参考资料 · {numbers.Length}" : "参考资料",
-            alternatives.Select(v => Sense(v, v.Model.Name, evidence)).ToArray(),
-            alternatives.Length > 0 ? $"{(usageVariants ? "用法细分" : "其他表述")} · {alternatives.Length}" : "");
+            alternatives.Select(v => Sense(v, v.Model.Name, evidence, englishFirst: englishFirst)).ToArray(),
+            alternatives.Length > 0 ? $"{(usageVariants ? "用法细分" : "其他表述")} · {alternatives.Length}" : "", englishFirst);
     }
 
     // ---- Translation ----

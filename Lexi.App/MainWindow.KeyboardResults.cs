@@ -35,7 +35,9 @@ public partial class MainWindow
     {
         row.Focusable = true;
         KeyboardNavigation.SetIsTabStop(row, true);
-        AutomationProperties.SetName(row, sense.Chinese);
+        var first = sense.EnglishFirst ? sense.English : sense.Chinese;
+        var second = sense.EnglishFirst ? sense.Chinese : sense.English;
+        AutomationProperties.SetName(row, first);
         AutomationProperties.SetHelpText(row, "上下键切换义项，空格朗读，Enter 展开例句，Ctrl+C 复制，Esc 回到输入框");
         row.GotKeyboardFocus += (_, _) =>
         {
@@ -51,7 +53,7 @@ public partial class MainWindow
             var modifiers = Keyboard.Modifiers;
             var index = keyboardSenses.FindIndex(s => s.Sense.Key == sense.Key);
             if (modifiers == ModifierKeys.Control && e.Key == Key.C)
-            { CopyLookupText(string.Join("\n", new[] { sense.Chinese, sense.English }.Where(t => t.Length > 0))); e.Handled = true; return; }
+            { CopyLookupText(string.Join("\n", new[] { first, second }.Where(t => t.Length > 0))); e.Handled = true; return; }
             if (modifiers != ModifierKeys.None) return;
             switch (e.Key)
             {
