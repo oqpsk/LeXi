@@ -69,7 +69,10 @@
       "canBack": true,
       "canForward": false,
       "backLabel": "查询历史",
-      "forwardLabel": ""
+      "forwardLabel": "",
+      "pageId": 1,
+      "backId": 0,
+      "forwardId": -1
     },
     "local": [
       {
@@ -98,7 +101,8 @@
             "usage": "",
             "abbreviation": false,
             "provisional": false,
-            "tooltip": "noun · "
+            "tooltip": "noun · ",
+            "inContext": false
           },
           "expansion": "",
           "chinese": "合成释义：Codex 默认",
@@ -123,7 +127,8 @@
                 "usage": "",
                 "abbreviation": false,
                 "provisional": false,
-                "tooltip": "noun · "
+                "tooltip": "noun · ",
+                "inContext": false
               },
               "expansion": "",
               "chinese": "合成释义：Claude Haiku",
@@ -139,10 +144,12 @@
               "alternativesNote": "",
               "sourceLabel": "参考资料",
               "alternatives": [],
-              "alternativesLabel": ""
+              "alternativesLabel": "",
+              "englishFirst": false
             }
           ],
-          "alternativesLabel": "其他表述 · 1"
+          "alternativesLabel": "其他表述 · 1",
+          "englishFirst": false
         }
       ],
       "notices": [],
@@ -218,7 +225,10 @@
       "canBack": true,
       "canForward": false,
       "backLabel": "hello",
-      "forwardLabel": ""
+      "forwardLabel": "",
+      "pageId": 3,
+      "backId": 2,
+      "forwardId": -1
     },
     "local": [],
     "localHint": "",
@@ -303,7 +313,10 @@
       "canBack": true,
       "canForward": false,
       "backLabel": "hello",
-      "forwardLabel": ""
+      "forwardLabel": "",
+      "pageId": 3,
+      "backId": 2,
+      "forwardId": -1
     },
     "local": [],
     "localHint": "",
@@ -403,7 +416,10 @@
       "canBack": true,
       "canForward": false,
       "backLabel": "查询历史",
-      "forwardLabel": ""
+      "forwardLabel": "",
+      "pageId": 1,
+      "backId": 0,
+      "forwardId": -1
     },
     "local": [
       {
@@ -465,7 +481,10 @@
       "canBack": false,
       "canForward": false,
       "backLabel": "",
-      "forwardLabel": ""
+      "forwardLabel": "",
+      "pageId": 0,
+      "backId": -1,
+      "forwardId": -1
     },
     "local": [],
     "localHint": "",

@@ -11,7 +11,7 @@ public static class DefinitionQuality
     public static QualityFinding[] Evaluate(QualityCase item, AiEntry entry)
     {
         var core = entry.Senses.Where(s => s.CoreMeaning == true).ToArray();
-        var all = string.Join("\n", entry.Senses.Select(s => s.Chinese + " " + s.English + " " + s.Expansion));
+        var all = string.Join("\n", entry.Senses.Select(s => s.Chinese + " " + s.English + " " + s.Expansion + " " + s.EnglishTerm));
         var findings = new List<QualityFinding>
         {
             new("query-identity", entry.Word == item.Query),
@@ -27,6 +27,8 @@ public static class DefinitionQuality
             new("core-name", item.CoreTerm.Length == 0 || core.Any(s => Contains(s.ChineseTerm, item.CoreTerm) && Contains(s.Gloss, item.CoreTerm))),
             new("native-field", core.All(s => !(item.ExcludedCoreTags ?? []).Any(t => s.Register.Contains(t, StringComparison.OrdinalIgnoreCase))))
         };
+        if (Queries.HasChinese(item.Query))
+            findings.Add(new("english-equivalent", entry.Senses.Length > 0 && entry.Senses.All(s => QuickRead.ValidEnglishTerm(s.EnglishTerm) != null)));
         findings.AddRange(item.RequiredMeanings.Select((term, i) => new QualityFinding("coverage-" + (i + 1), all.Contains(term, StringComparison.OrdinalIgnoreCase))));
         return findings.ToArray();
     }

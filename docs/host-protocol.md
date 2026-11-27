@@ -37,6 +37,8 @@ lexi-host [--data <词库目录>] [--user <用户数据目录>] [--assets <模�
 
 `data` 是完整的 `QueryView`（字段见 `Lexi.Core/QueryViews.cs`），字段名为 camelCase，枚举为 camelCase 字符串。`revision` 在整个会话中递增；前端丢弃不大于已显示 `revision` 的视图。`request` 变化表示新的查询页面。`progress` 为 `null` 表示没有进行中的查询；`progressGeneration` 变化表示新的进度周期。视图中的文字、来源说明、阶段和状态都已由 Core 决定，前端不再推断。`navigation.pageId` 标识当前页面，`backId`、`forwardId` 是后退、前进将到达的页面（没有时为 `-1`）；同一页面在滚动和前进后退中保持同一 id，前端可以按 id 记住各页最后的画面，在滑动返回时画出下层页面。
 
+义项、其他表述和参考摘要的 `englishFirst` 为可选布尔字段。为 true 时先显示英文释义，缺省或为 false 时先显示中文释义。首行使用主释义样式，朗读标识跟随文字的语言。
+
 `progress.activity` 是可选的增量字段，取 `idle`、`querying`、`generating`、`merging`。Core 区分等待模型与收到新释义/译文，缓存文本不冒充新输出；终态与取消均为 `idle`。旧视图缺少字段时原生前端保留静态标志。该字段只驱动动效，不改变 `stage`、状态文字或查询生命周期。
 
 `progress.items` 是可选的增量数组，每项含 `key`、`name`、`state`、`detail`、`activity` 和 `accessibleName`。`state` 取 `pending`、`querying`、`generating`、`merging`、`complete`、`failed`；查询模型与义项判断模型各占一项，翻译只含主要模型。前端用图标表达状态、单行显示名称；详情保留在提示与辅助功能中。成功终态可播放一次 CRT 收束并移除该行；缓存直接恢复时不重播，部分失败与中断保留警示。`items` 不改变协议版本，旧前端可忽略，旧视图可缺省。TL;DR 始终位于状态行和词形变化之前，计时留在底栏。

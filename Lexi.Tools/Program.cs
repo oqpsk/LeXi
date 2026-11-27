@@ -84,6 +84,7 @@ else if (args[0] == "stream-check")
 {
     int count = 0;
     void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL: " + name); Console.WriteLine("PASS: " + name); count++; }
+    ClaudeResponseChecks.Run();
     var original = new AiEntry("mog", true, [new("verb", "outshine \"someone\" {figuratively}", "胜过；压过风头", "slang", "He mogs.", "他更出众。", [1])], "", "source_based");
     var json = JsonSerializer.Serialize(original, Json.Flexible);
     var preview = StreamingEntry.Read(json, "mog");

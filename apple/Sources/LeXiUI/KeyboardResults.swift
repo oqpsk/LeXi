@@ -45,7 +45,7 @@ struct KeyboardSense: ViewModifier {
             .onKeyPress(.return) { toggleExamples() }
             .onKeyPress(characters: .init(charactersIn: "c"), phases: .down) { press in
                 guard press.modifiers == .command else { return .ignored }
-                copyToPasteboard([sense.chinese, sense.english].filter { !$0.isEmpty }.joined(separator: "\n"))
+                copyToPasteboard([sense.primaryDefinition.text, sense.secondaryDefinition.text].filter { !$0.isEmpty }.joined(separator: "\n"))
                 return .handled
             }
             .accessibilityHint("上下方向键切换义项，空格朗读，Return 展开例句，Command-C 复制，Escape 返回查询")

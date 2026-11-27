@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
@@ -52,7 +53,8 @@ public sealed record LocalEntry(string Word, string Phonetic, string English, st
 public sealed record Sense(string PartOfSpeech, string Definition, string[] Examples, string SourceName = "", string SourceUrl = "", string Headword = "");
 public sealed record OnlineEntry(string Word, Sense[] Senses, string Url, DateTimeOffset FetchedAt, EtymologyExcerpt[]? Etymologies = null);
 public sealed record AiSense(string PartOfSpeech, string English, string Chinese, string Register,
-    string Example, string ExampleChinese, int[] Evidence, string LexicalForm = "word", string Expansion = "", string Gloss = "", bool? CoreMeaning = null, string ChineseTerm = "");
+    string Example, string ExampleChinese, int[] Evidence, string LexicalForm = "word", string Expansion = "", string Gloss = "", bool? CoreMeaning = null, string ChineseTerm = "",
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnglishTerm = null);
 public sealed record AiInflection(string Kind, string[] Words);
 public sealed record AiWordForms(string Lemma, string PartOfSpeech, AiInflection[] Forms);
 public sealed record AiEntry(string Word, bool Found, AiSense[] Senses, string Note, string EvidenceStatus, string Phonetic = "", AiWordForms[]? WordForms = null, string Etymology = "");
@@ -70,6 +72,9 @@ public static class Json
 
 public sealed class AppSettings
 {
+    // Windows summon options; macOS owns equivalent preferences in UserDefaults.
+    public bool LookupCopiedText { get; set; } = true;
+    public bool LookupSelectedText { get; set; }
     public bool MinimizeOnClose { get; set; } = true;
     public bool Online { get; set; } = true;
     public bool AutoAi { get; set; } = true;

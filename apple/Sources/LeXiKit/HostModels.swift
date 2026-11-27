@@ -94,7 +94,21 @@ public struct Citation: Decodable, Equatable, Sendable, Identifiable {
     public var id: Int { number }
 }
 public struct Brief: Decodable, Equatable, Sendable { public let caption: String; public let chinese: String; public let english: String }
-public struct Sense: Decodable, Equatable, Sendable, Identifiable {
+public protocol BilingualDefinition {
+    var key: String { get }
+    var chinese: String { get }
+    var english: String { get }
+    var englishFirst: Bool? { get }
+}
+public extension BilingualDefinition {
+    private func line(english useEnglish: Bool) -> (id: String, text: String) {
+        useEnglish ? (key + ":english", english) : (key + ":chinese", chinese)
+    }
+    var primaryDefinition: (id: String, text: String) { line(english: englishFirst == true) }
+    var secondaryDefinition: (id: String, text: String) { line(english: englishFirst != true) }
+}
+public struct Sense: Decodable, Equatable, Sendable, Identifiable, BilingualDefinition {
+    public let englishFirst: Bool?
     public let key: String
     public let heading: SenseHeading
     public let expansion: String
@@ -114,7 +128,8 @@ public struct Sense: Decodable, Equatable, Sendable, Identifiable {
     public let alternativesLabel: String
     public var id: String { key }
 }
-public struct Reference: Decodable, Equatable, Sendable, Identifiable {
+public struct Reference: Decodable, Equatable, Sendable, Identifiable, BilingualDefinition {
+    public let englishFirst: Bool?
     public let key: String
     public let caption: String
     public let expansion: String

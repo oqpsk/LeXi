@@ -72,8 +72,8 @@ struct SenseContent: View {
             if !sense.expansion.isEmpty {
                 Text(sense.expansion).font(LexiTheme.lexical(16)).foregroundStyle(.secondary)
             }
-            SpeakableText(id: sense.key + ":chinese", text: sense.chinese, font: .system(size: 18), service: store)
-            SpeakableText(id: sense.key + ":english", text: sense.english, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
+            SpeakableText(id: sense.primaryDefinition.id, text: sense.primaryDefinition.text, font: .system(size: 18), service: store)
+            SpeakableText(id: sense.secondaryDefinition.id, text: sense.secondaryDefinition.text, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
             DisclosureBar(sense: sense, store: store)
         }
     }
@@ -143,8 +143,8 @@ struct ReferenceRow: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(reference.caption).font(.callout).foregroundStyle(.secondary)
             if !reference.expansion.isEmpty { Text(reference.expansion).font(LexiTheme.lexical(16)).foregroundStyle(.secondary) }
-            SpeakableText(id: reference.key + ":chinese", text: reference.chinese, font: .system(size: 18), service: store)
-            SpeakableText(id: reference.key + ":english", text: reference.english, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
+            SpeakableText(id: reference.primaryDefinition.id, text: reference.primaryDefinition.text, font: .system(size: 18), service: store)
+            SpeakableText(id: reference.secondaryDefinition.id, text: reference.secondaryDefinition.text, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
             Disclosure(label: "参考资料", key: reference.key, store: store) {
                 Text(reference.sourceNote).font(.callout).foregroundStyle(.secondary)
                 SourceLink(reference.sourceName, url: reference.sourceUrl)

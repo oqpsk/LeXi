@@ -24,9 +24,9 @@ public sealed record BriefView(string Caption, string Chinese, string English);
 // their disclosure state by it (Key + ":examples", ":sources", ":alternatives").
 public sealed record SenseView(string Key, SenseHeadingView Heading, string Expansion, string Chinese, string English,
     string Example, string ExampleChinese, string Provenance, string OriginalLabels, CitationView[] Citations, BriefView[] Briefs,
-    string[] ReferenceKeys, string SourceNote, string AlternativesNote, string SourceLabel, SenseView[] Alternatives, string AlternativesLabel);
+    string[] ReferenceKeys, string SourceNote, string AlternativesNote, string SourceLabel, SenseView[] Alternatives, string AlternativesLabel, bool EnglishFirst = false);
 public sealed record ReferenceView(string Key, string Caption, string Expansion, string Chinese, string English,
-    string SourceNote, string SourceName, string SourceUrl);
+    string SourceNote, string SourceName, string SourceUrl, bool EnglishFirst = false);
 public sealed record NoticeView(string Text, bool Warning);
 public sealed record AnswersView(bool Empty, ReferenceView[] References, SenseView[] Senses, NoticeView[] Notices,
     string[] Notes, string MergeWarning, OriginalsMode Originals);

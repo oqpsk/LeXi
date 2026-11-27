@@ -49,7 +49,7 @@ public static class LookupContext
         if (string.IsNullOrWhiteSpace(sentence) || snapshot == null) return null;
         var senses = SenseMerging.Candidates(snapshot.Answers).Where(c => !c.Provisional)
             .Select(c => new ContextSense(QueryPresentation.SenseKey(c), LexicalLabels.PartOfSpeech(c.Sense.PartOfSpeech),
-                QuickRead.ChineseDefinition(c.Sense), c.Sense.English)).DistinctBy(s => s.Id).ToArray();
+                QuickRead.ChineseDefinition(c.Sense), QuickRead.EnglishDefinition(c.Sense))).DistinctBy(s => s.Id).ToArray();
         return senses.Length == 0 ? null : new(query, sentence, senses);
     }
 

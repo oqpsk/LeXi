@@ -41,6 +41,7 @@ internal static class HistoryGlossChecks
         var blockedHistory=new QueryHistory(blocked);
         Check(!blockedHistory.Record("unsaved",false) && blockedHistory.Entries.Count==0 && blockedHistory.Error.Length>0,
             "failed persistence is reported without pretending the history mutation succeeded");
+        await CheckEnglishEquivalents(workspace);
         var sense=new AiSense("noun","A concept.","一个已经命名的概念", "", "", "", [], Gloss:"简短解释", CoreMeaning:true, ChineseTerm:"约定译名");
         Check(QuickRead.SummaryText(sense)=="约定译名：简短解释" && QuickRead.ChineseDefinition(sense)=="约定译名；一个已经命名的概念",
             "both overview and full definition retain a supplied Chinese equivalent before explanatory prose");
@@ -74,5 +75,77 @@ internal static class HistoryGlossChecks
         var refreshed=await coordinator.LookupAsync("fixture",null,settings,true,CancellationToken.None);
         await coordinator.LookupAsync("fixture",null,settings,false,CancellationToken.None);
         Check(calls==1 && refreshed.Answers.Single().Entry!.Senses[0].ChineseTerm=="约定译名", "explicit regeneration enriches legacy results and subsequent queries reuse them");
+    }
+
+    private static async Task CheckEnglishEquivalents(string workspace)
+    {
+        const string query = "对抗性";
+        var model = new LookupModel("codex", "fixture");
+        var general = new AiSense("noun", "A relationship marked by active opposition.", "相互对立的关系", "", "", "", [],
+            Gloss: "相互对立", CoreMeaning: true, EnglishTerm: "antagonism");
+        var adjective = general with { PartOfSpeech = "adjective", Chinese = "有对抗性质的", English = "Involving opposition.",
+            EnglishTerm = "adversarial", CoreMeaning = false };
+        var entry = new AiEntry(query, true, [general, adjective], "", "unverified", WordForms: []);
+        string Encode(AiEntry value) => JsonSerializer.Serialize(value, Json.Options);
+        void Expect(bool ok, string name)
+        {
+            if (!ok) throw new Exception("FAIL: " + name);
+            Console.WriteLine("PASS: " + name);
+        }
+        var parsed = CodexDictionary.ParseAndValidate(Encode(entry), query, null, true);
+        Expect(parsed.Senses.Select(s => s.EnglishTerm).SequenceEqual(new[] { "antagonism", "adversarial" }) &&
+            StreamingEntry.Read(Encode(entry), query)?.Senses[1].EnglishTerm == "adversarial",
+            "Chinese entries retain the English translation of each sense in both output paths");
+        var legacy = entry with { Senses = [general with { EnglishTerm = null }] };
+        foreach (var invalid in new string?[] { null, "", "对抗性" })
+        {
+            var bad = legacy with { Senses = [general with { EnglishTerm = invalid }] };
+            try { CodexDictionary.ParseAndValidate(Encode(bad), query, null, true); throw new Exception("Missing English equivalent accepted"); }
+            catch (InvalidDataException) { }
+        }
+        Expect(StreamingEntry.Read(Encode(legacy), query) == null &&
+            CodexDictionary.ParseAndValidate(Encode(legacy), query, null).Found,
+            "a missing equivalent is rejected in new Chinese answers but old ones remain readable");
+        var phrase = entry with { Word = "格格不入", Senses = [general with { EnglishTerm = "out of place" }] };
+        Expect(CodexDictionary.ParseAndValidate(Encode(phrase), phrase.Word, null, true).Senses[0].EnglishTerm == "out of place",
+            "a usable multiword translation is accepted");
+        var view = new QueryPresentation();
+        view.BeginDictionary(query, query);
+        LookupSnapshot Snapshot(AiEntry value, ModelPhase phase)
+        {
+            ModelAnswer[] answers = [new(model, phase, value)];
+            return new(answers, SenseMerging.Group(answers));
+        }
+        view.ApplyAnswers(Snapshot(parsed, ModelPhase.Streaming), null, false);
+        Expect(view.QuickRead.Text == "antagonism" && view.QuickRead.State == "预览", "streamed overview previews the translated core sense");
+        var snapshot = Snapshot(parsed, ModelPhase.Complete);
+        view.ApplyAnswers(snapshot, null);
+        Expect(view.QuickRead.Text == "antagonism" && view.Answers!.Senses[0].English.StartsWith("antagonism — ") &&
+            view.Answers.Senses[1].English.StartsWith("adversarial — "), "overview and sense rows give usable translations");
+        var chosen = view.Answers!.Senses[1].Key;
+        view.ApplyContext("测试语境", new("", chosen, "有对抗性质的"));
+        Expect(view.QuickRead.Text == "adversarial：有对抗性质的", "sentence lookup keeps the English translation of the selected sense");
+        var model2 = new LookupModel("claude", "fixture");
+        var grouped = new SenseGroup([snapshot.Groups[0].Representative,
+            new("m1s0", model2, general with { EnglishTerm = "hostility" }, "unverified", false)]);
+        Expect(QuickRead.Create([grouped], [], [], model2, chineseQuery: true).Single().Text == "hostility" &&
+            QueryPresentation.Sense(grouped.Variants[1], "", null).English.StartsWith("hostility — "),
+            "grouping preserves the lead model's translation and the alternative wording");
+        Expect(DefinitionQuality.Evaluate(new("chinese", query, []), legacy).Any(f => f.Rule == "english-equivalent" && !f.Passed),
+            "quality evaluation catches Chinese entries with explanations but no English equivalent");
+        var local = new LocalHit(new("Test dictionary", "zh/en", 1, 0, "", "", "test", "", true),
+            new("對抗性", "", "antagonistic", "", "", 0));
+        var saved = new SavedQueries(new Cache(Path.Combine(workspace, "chinese-cache")));
+        await saved.SaveDictionaryAsync(new(query, [local], [], [], [], null, null, Snapshot(legacy, ModelPhase.Complete),
+            QueryPresentation.NoPronunciation, false, false, DateTimeOffset.UtcNow), CancellationToken.None);
+        var restored = saved.Dictionary(query)!;
+        view.BeginDictionary(query, query);
+        view.BeginOverview(restored.Local);
+        view.ApplyAnswers(restored.Result, null);
+        Expect(view.QuickRead is { Text: "antagonistic", State: "词典摘录" } && view.QuickRead.Tooltip.Contains(local.Dictionary.Name) &&
+            view.Answers!.Notices.Any(n => n.Text.Contains("重新生成")), "legacy lookup exposes its saved dictionary translation without inventing per-sense matches");
+        var untouchedLibrary = new TaskCompletionSource<OfflineLibrary>();
+        var preview = await InputPreview.ReadAsync(query, saved, untouchedLibrary.Task, new AppSettings { OfflineEnabled = false });
+        Expect(preview?.Text == "antagonistic", "input preview restores the English equivalent without loading providers or dictionaries");
     }
 }

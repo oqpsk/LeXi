@@ -17,11 +17,11 @@ public sealed record SenseMergeRequest(string Query, SenseCandidate[] Candidates
     // Presentation metadata cannot influence the independent core-meaning judgment.
     public string InputHash => Cache.Hash(JsonSerializer.Serialize(new MergeIdentity(6, Query,
         Candidates.Select(c => new MergeCandidateIdentity(c.Id, c.Model,
-            new MergeSenseIdentity(c.Sense.PartOfSpeech, c.Sense.English, c.Sense.Chinese, c.Sense.Register,
+            new MergeSenseIdentity(c.Sense.PartOfSpeech, QuickRead.EnglishDefinition(c.Sense), c.Sense.Chinese, c.Sense.Register,
                 c.Sense.Example, c.Sense.ExampleChinese, c.Sense.Evidence, c.Sense.LexicalForm, c.Sense.Expansion),
             c.EvidenceStatus, c.Provisional)).ToArray(), Pairs), Json.Options));
     public string Prompt => JsonSerializer.Serialize(new MergePrompt("compare_senses", InputHash, Query, Pairs.Length,
-        Candidates.Select(c => new MergePromptSense(c.Id, c.Sense.PartOfSpeech, c.Sense.English, c.Sense.Chinese, c.Sense.Register,
+        Candidates.Select(c => new MergePromptSense(c.Id, c.Sense.PartOfSpeech, QuickRead.EnglishDefinition(c.Sense), c.Sense.Chinese, c.Sense.Register,
             c.Sense.Example, c.Sense.LexicalForm, c.Sense.Expansion)).ToArray(), Pairs), Json.Options);
 }
 
@@ -41,7 +41,7 @@ public static class SenseMerging
             answer.Model, sense, answer.Entry!.EvidenceStatus, answer.Phase == ModelPhase.Streaming))).ToArray();
 
     public static bool Exact(SenseCandidate a, SenseCandidate b) =>
-        LexicalCoverage.Compatible(a.Sense, b.Sense) && Queries.Normalize(a.Sense.English) == Queries.Normalize(b.Sense.English) &&
+        LexicalCoverage.Compatible(a.Sense, b.Sense) && Queries.Normalize(QuickRead.EnglishDefinition(a.Sense)) == Queries.Normalize(QuickRead.EnglishDefinition(b.Sense)) &&
         Queries.Normalize(a.Sense.Chinese) == Queries.Normalize(b.Sense.Chinese) &&
         Queries.Normalize(a.Sense.PartOfSpeech) == Queries.Normalize(b.Sense.PartOfSpeech) &&
         Queries.Normalize(a.Sense.Register) == Queries.Normalize(b.Sense.Register);

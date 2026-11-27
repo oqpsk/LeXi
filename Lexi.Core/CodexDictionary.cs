@@ -25,7 +25,9 @@ public sealed class CodexDictionary(string assetFolder, string userRoot)
                     .Where(s => LexicalCoverage.Specialist(s.sense.PartOfSpeech + " " + s.sense.Definition) || SenseMerging.IsCurrent(s.sense.PartOfSpeech + " " + s.sense.Definition)).Select(s => s.number).ToArray() ?? [],
                 Coverage = "Define the established core meaning first, in its natural domain. Check coverageInterests for additional independently established meanings, even when general dictionaries omit them. These interests are a recall checklist, not the context of the query or a ranking instruction. Being used in an industry is not a new lexical meaning: keep such applications as examples under the general definition. Do not narrow general software, computing, scientific or everyday concepts to blockchain/security, or copy interest labels onto unrelated meanings. Preserve established specialist meanings when their referent or defining mechanism differs. Distinguish slang, literal and proper-name senses; preserve common meanings rather than spending the limit on obscure names or language families. Case-insensitive input may still refer to a capitalized meme name. Do not invent a slang meaning when none is known.",
                 Overview = "Mark coreMeaning independently of coverage order: identify the central meaning of the whole term, normally one, at most two. Industry application examples cannot replace the standalone definition. Coverage interests ensure recall; they must not displace the word's core concept with a peripheral person or specialized reuse.",
-                Translation = "Keep the established Chinese name in chineseTerm, at the start of chinese, and at the start of the short gloss. The translation takes priority over a descriptive paraphrase; never invent an unfamiliar name.",
+                Translation = Queries.HasChinese(query)
+                    ? "Translate each sense into a usable English word or short phrase in englishTerm. Put the separate definition in english."
+                    : "Keep the established Chinese name in chineseTerm, at the start of chinese, and at the start of the short gloss. The translation takes priority over a descriptive paraphrase; never invent an unfamiliar name.",
                 EtymologyEvidence = evidence?.Etymologies ?? [],
                 Evidence = EvidenceText(evidence)
             }, Json.Options);
@@ -47,6 +49,7 @@ public sealed class CodexDictionary(string assetFolder, string userRoot)
         if (requireWordForms && entry.WordForms == null) throw new InvalidDataException("模型未返回词形信息，请重新生成。");
         if (!entry.Found || entry.Senses.Length == 0) return entry with { Found = false, Senses = [], EvidenceStatus = "unknown", WordForms = [] };
         if (entry.Senses.Length > 8) throw new InvalidDataException("Codex 返回的词条过长。");
+        var chineseQuery = Queries.HasChinese(query);
         foreach (var s in entry.Senses)
         {
             if (s == null || string.IsNullOrWhiteSpace(s.English) || string.IsNullOrWhiteSpace(s.Chinese) ||
@@ -54,11 +57,14 @@ public sealed class CodexDictionary(string assetFolder, string userRoot)
                 s.LexicalForm is not ("word" or "abbreviation") || s.Expansion == null || s.Expansion.Length > 200 || s.Expansion.Any(char.IsControl) ||
                 s.Evidence.Any(n => n < 1 || n > (online?.Senses.Length ?? 0)))
                 throw new InvalidDataException("Codex 返回的释义或来源编号无效。");
+            if (requireWordForms && chineseQuery && QuickRead.ValidEnglishTerm(s.EnglishTerm) == null)
+                throw new InvalidDataException("模型未给出该义项对应的英文词或短语，请重试。");
         }
         // Source-based is a provenance label, never a claim that AI correctness was verified.
         var supported = online != null && entry.EvidenceStatus == "source_based" && entry.Senses.All(s =>
             s.Evidence.Any(n => !online.Senses[n - 1].PartOfSpeech.StartsWith("terminology pair")));
-        return entry with { EvidenceStatus = supported ? "source_based" : "unverified", Senses = PrioritizeCurrent(entry.Senses.Select(s => s with { Gloss = QuickRead.ValidGloss(s.Gloss), ChineseTerm = QuickRead.ValidGloss(s.ChineseTerm) })),
+        return entry with { EvidenceStatus = supported ? "source_based" : "unverified", Senses = PrioritizeCurrent(entry.Senses.Select(s => s with { Gloss = QuickRead.ValidGloss(s.Gloss), ChineseTerm = QuickRead.ValidGloss(s.ChineseTerm),
+            EnglishTerm = chineseQuery ? QuickRead.ValidEnglishTerm(s.EnglishTerm) : null })),
             Phonetic = Pronunciation.Format(entry.Phonetic), WordForms = ModelInflections.Sanitize(query, entry),
             Etymology = (entry.Etymology ?? "").Length <= 600 && Queries.HasChinese(entry.Etymology ?? "") ? entry.Etymology ?? "" : "" };
     }
