@@ -10,6 +10,8 @@ internal sealed record ClaudeCliSettings(bool DisableAllHooks, bool FastMode);
 
 public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDisposable
 {
+    private const string DictionarySchema = "dictionary.schema.json";
+    private const string TranslationSchema = "translation.schema.json";
     private readonly object sync = new();
     private Worker? prepared;
     private bool disposed;
@@ -27,7 +29,7 @@ public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDis
             var model = Identity(settings); desiredModel = model;
             if (disposed || prepared?.Model == model && prepared.IsAlive) return;
             prepared?.Dispose(); prepared = null;
-            try { prepared = Start(settings); }
+            try { prepared = Start(settings, DictionarySchema); }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
         }
     }
@@ -36,7 +38,7 @@ public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDis
     private static string Identity(AppSettings settings) => settings.Model + ":" + InferenceOptions.Identity(settings, LookupModel.Primary(settings));
     private void Replenish(AppSettings settings) { lock (sync) { if (!disposed && desiredModel == Identity(settings)) Prepare(settings); } }
 
-    private Worker Start(AppSettings settings)
+    private Worker Start(AppSettings settings, string schemaFile)
     {
         InferenceOptions.ValidateRequest(settings, userRoot);
         var selected = InferenceOptions.Selected(settings, LookupModel.Primary(settings));
@@ -47,12 +49,12 @@ public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDis
         info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.WorkingDirectory = dir;
         info.StandardInputEncoding = new UTF8Encoding(false); info.StandardOutputEncoding = Encoding.UTF8; info.StandardErrorEncoding = Encoding.UTF8;
         var instructions = File.ReadAllText(Path.Combine(assetFolder, "dictionary.instructions.txt"));
-        var schema = File.ReadAllText(Path.Combine(assetFolder, "dictionary.schema.json"));
-        var translationSchema = File.ReadAllText(Path.Combine(assetFolder, "translation.schema.json"));
+        var schema = File.ReadAllText(Path.Combine(assetFolder, schemaFile));
         foreach (var arg in new[] { "-p", "--model", settings.Model, "--tools", "", "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}",
             "--setting-sources", "", "--settings", JsonSerializer.Serialize(new ClaudeCliSettings(true, selected.Speed is "fast" or "priority"), Json.Options),
             "--no-chrome", "--no-session-persistence", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-            "--system-prompt", instructions + "\nFor define, use this JSON schema:\n" + schema + "\nFor translate, use this JSON schema:\n" + translationSchema }) info.ArgumentList.Add(arg);
+            "--json-schema", schema, "--system-prompt", instructions +
+                "\nDeliver the object directly using the StructuredOutput response formatter. Do not draft or repeat the answer in a text message. All other tools are disabled." }) info.ArgumentList.Add(arg);
         // Only the official CLI handles subscription credentials. Lexi never reads or copies tokens.
         foreach (var key in ProviderConnection.ClaudeClearedVariables) info.Environment.Remove(key);
         info.Environment.Remove("MAX_THINKING_TOKENS"); info.Environment.Remove("CLAUDE_CODE_EFFORT_LEVEL");
@@ -62,48 +64,43 @@ public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDis
 
     public async Task<AiEntry> LookupAsync(string query, OnlineEntry? online, AppSettings settings, CancellationToken token, IProgress<AiEntry>? progress = null)
     {
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                var updates = new StreamingPreview<AiEntry>(text => StreamingEntry.Read(text, query), progress, token);
-                var result = await RunAsync(CodexDictionary.DefineRequest(query, online) + RetryInstruction(attempt), settings, token, updates.Report);
-                return CodexDictionary.ParseAndValidate(StreamingEntry.Unwrap(result), query, online, true);
-            }
-            catch (Exception ex) when (attempt == 0 && !token.IsCancellationRequested && ex is JsonException or InvalidDataException) { }
-        }
+        var updates = new StreamingPreview<AiEntry>(text => StreamingEntry.Read(text, query), progress, token);
+        var result = await RunAsync(CodexDictionary.DefineRequest(query, online), DictionarySchema, settings, token, updates.Report);
+        try { return CodexDictionary.ParseAndValidate(result, query, online, true); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        { throw new InvalidDataException("Claude 返回的词条未通过校验，可重试未完成的查询。", ex); }
     }
     public async Task<TranslationEntry> TranslateAsync(string text, string target, AppSettings settings, CancellationToken token, IProgress<TranslationEntry>? progress = null)
     {
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                var updates = new StreamingPreview<TranslationEntry>(json => Translation.Preview(json, text, target), progress, token);
-                var result = await RunAsync(Translation.Request(text, target) + RetryInstruction(attempt), settings, token, updates.Report);
-                return Translation.Parse(result, text, target);
-            }
-            catch (Exception ex) when (attempt == 0 && !token.IsCancellationRequested && ex is JsonException or InvalidDataException) { }
-        }
+        var updates = new StreamingPreview<TranslationEntry>(json => Translation.Preview(json, text, target), progress, token);
+        var result = await RunAsync(Translation.Request(text, target), TranslationSchema, settings, token, updates.Report);
+        try { return Translation.Parse(result, text, target); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        { throw new InvalidDataException("Claude 返回的译文未通过校验，请重试。", ex); }
     }
-    private static string RetryInstruction(int attempt) => attempt == 0 ? "" : "\nThe previous response failed structural validation. Regenerate one complete valid JSON object. Escape every embedded double quote and newline inside strings. Follow the requested schema and exact input identity. No commentary or markdown.";
-    private async Task<string> RunAsync(string prompt, AppSettings settings, CancellationToken token, Action<string>? preview)
+
+    private async Task<string> RunAsync(string prompt, string schemaFile, AppSettings settings, CancellationToken token, Action<string> preview)
     {
+        token.ThrowIfCancellationRequested();
         Worker worker;
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            var model = Identity(settings); desiredModel = model;
-            if (prepared is { IsAlive: true } && prepared.Model == model) { worker = prepared; prepared = null; }
-            else { prepared?.Dispose(); prepared = null; worker = Start(settings); }
+            // The CLI schema is fixed at startup. Only lookups can consume a warmed dictionary worker.
+            if (schemaFile == DictionarySchema)
+            {
+                var model = Identity(settings); desiredModel = model;
+                if (prepared is { IsAlive: true } && prepared.Model == model) { worker = prepared; prepared = null; }
+                else { prepared?.Dispose(); prepared = null; worker = Start(settings, schemaFile); }
+            }
+            else worker = Start(settings, schemaFile);
         }
         using (worker)
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
         {
             timeout.CancelAfter(TimeSpan.FromSeconds(75));
             using var cancel = timeout.Token.Register(worker.Stop);
-            var output = new StringBuilder();
-            string? final = null;
+            var stream = new ClaudeResponseStream(preview);
             try
             {
                 token.ThrowIfCancellationRequested();
@@ -111,38 +108,14 @@ public sealed class ClaudeDictionary(string assetFolder, string userRoot) : IDis
                 worker.Process.StandardInput.Close();
                 await foreach (var line in worker.Lines.Reader.ReadAllAsync(timeout.Token))
                 {
-                    if (line.Length > 300000) throw new InvalidDataException("模型返回内容过长。");
-                    using var doc = JsonDocument.Parse(line);
-                    var message = doc.RootElement;
-                    if (!message.TryGetProperty("type", out var kind)) continue;
-                    if (kind.GetString() == "stream_event" && message.TryGetProperty("event", out var ev))
-                    {
-                        if (ev.TryGetProperty("content_block", out var block) && block.TryGetProperty("type", out var bt) && bt.GetString() == "tool_use")
-                            throw new InvalidDataException("词典查询意外请求了工具，已停止。");
-                        if (ev.TryGetProperty("delta", out var delta) && delta.TryGetProperty("type", out var dt) && dt.GetString() == "text_delta")
-                        {
-                            output.Append(delta.GetProperty("text").GetString());
-                            if (output.Length > 100000) throw new InvalidDataException("模型返回内容过长。");
-                            preview?.Invoke(output.ToString());
-                        }
-                    }
-                    if (kind.GetString() == "result")
-                    {
-                        if (message.TryGetProperty("is_error", out var error) && error.GetBoolean())
-                        {
-                            var detail = message.TryGetProperty("result", out var result) ? result.GetString() ?? "" : "";
-                            if (detail.Contains("401") || detail.Contains("authenticate", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Claude 登录已失效，请在 Claude Code 中重新登录。");
-                            throw new InvalidOperationException("Claude 未完成查询，请检查网络或订阅额度。");
-                        }
-                        final = message.TryGetProperty("result", out var answer) ? answer.GetString() : output.ToString();
-                        break;
-                    }
+                    timeout.Token.ThrowIfCancellationRequested();
+                    if (stream.Read(line) is { } result) return result;
                 }
                 timeout.Token.ThrowIfCancellationRequested();
-                return final ?? throw new InvalidDataException("Claude 未返回完整结果。");
+                throw new InvalidDataException("Claude 响应提前结束，请重试。");
             }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException("补充查询超时，请重试。"); }
-            finally { _ = Task.Run(() => Replenish(settings)); }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException("Claude 响应超时，请重试。"); }
+            finally { if (schemaFile == DictionarySchema) _ = Task.Run(() => Replenish(settings)); }
         }
     }
 

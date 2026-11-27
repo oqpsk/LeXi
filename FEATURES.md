@@ -11,6 +11,7 @@ LeXi 的 Windows 版（`Lexi.App`，WPF）与 macOS 版（`apple/`，SwiftUI）�
 | 功能 | 共享行为（Lexi.Core） | Windows | macOS |
 |---|---|---|---|
 | 自动判断查词、翻译与中英方向 | `Queries.IsText`、`Translation.Target`、`QuerySession.SubmitAsync` | 已实现：单一多行输入框，Enter 查询，Shift+Enter 换行 | 已实现：多行输入框，Return 查询，Shift-Return 或 Option-Return 换行 |
+| Claude 订阅查词与翻译 | 按任务要求 Claude Code 返回结构化数据，逐步显示预览，完整校验后保存 | 已实现 | 已实现；iOS 使用独立 API 入口 |
 | 汉查英 | 每个新生成的义项提供对应的英文词或短语，TL;DR 优先显示核心义项的译词。旧记录可直接显示随词条保存的英译摘录 | 已实现 | 已实现，iOS 同用共享 Core |
 | 窗口来到前台即可输入 | 不适用：窗口行为 | 已实现：窗口激活时聚焦输入框并全选，Ctrl+L 同 | 已实现：窗口来到前台时聚焦输入框并全选上次的查询，⌘L 同 |
 | 离线词典联合查询、简繁检索、词形匹配 | `OfflineLibrary`、`ChineseVariants`（内置 OpenCC 字表，各平台相同）；索引使用内存映射，保留原格式并减少托管内存 | 已实现 | 已实现：词库位于 `~/Library/Application Support/LeXi/data` |

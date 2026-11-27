@@ -2,6 +2,8 @@
 
 ## Unreleased — major-version preparation
 
+- Claude subscription lookup and translation now stream the schema-bound response and use the validated result from Claude Code. Invalid or interrupted responses finish with a readable error.
+
 - Chinese dictionary queries now show the English word or phrase for each generated sense and in the TL;DR. Saved entries without per-sense translations can immediately show an English excerpt from their original dictionary.
 
 - Remove the Windows home page's history search field, matching iOS, so the main query box is the only input. Recent queries, loading more history and individual deletion remain available.
