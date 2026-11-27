@@ -139,10 +139,11 @@ public sealed class QueryPresentation
         if (!generated && overviewFromModel && !finalized && snapshot.Provisional)
         { QuickRead = Caption(QuickRead, "缓存预览"); return; }
         var meanings = QuickReadSelection(snapshot, uncovered);
-        overviewFromModel = generated && meanings.Length > 0;
+        var dictionaryExcerpt = meanings.Any(m => m.DictionaryExcerpt);
+        overviewFromModel = generated && meanings.Length > 0 && !dictionaryExcerpt;
         if (meanings.Length == 0) { QuickRead = QuickRead with { Visible = false }; return; }
         var streamed = meanings.All(m => m.Provisional);
-        var state = streamed ? "预览" : !generated ? "词典摘录" : !finalized || snapshot.Provisional ? "预览" :
+        var state = streamed ? "预览" : !generated || dictionaryExcerpt ? "词典摘录" : !finalized || snapshot.Provisional ? "预览" :
             snapshot.MergeFailed || snapshot.Answers.Any(a => a.Phase == ModelPhase.Failed) ? "部分结果" : "已整理";
         overviewCore = meanings.All(m => m.Core);
         QuickRead = Caption(QuickRead, state) with { Visible = true, Text = string.Join("；", meanings.Select(m => m.Text)),
@@ -169,7 +170,7 @@ public sealed class QueryPresentation
             { Pick: null } when baseQuickRead.Visible => baseQuickRead with { State = "本句语境判断中", ShowState = true, Caption = "TL;DR · 本句语境判断中" },
             { Pick: { Gloss.Length: > 0 } pick, Sentence: var sentence } => baseQuickRead with
             {
-                Visible = true, Text = pick.Gloss, State = "本句语境", ShowState = true, Caption = "TL;DR · 本句语境",
+                Visible = true, Text = ContextSummary(pick), State = "本句语境", ShowState = true, Caption = "TL;DR · 本句语境",
                 Tooltip = "原句：" + sentence + (baseQuickRead.Text.Length > 0 ? "\n一般释义：" + baseQuickRead.Text : ""),
                 Explanation = "按选中文字所在的句子判断的意思；其他用法见下方义项。"
             },
@@ -185,6 +186,13 @@ public sealed class QueryPresentation
                 ? Mark(s) with { Alternatives = s.Alternatives.Select(a => a.Key == key ? Mark(a) : a).ToArray() } : s).ToArray()
         };
     }
+    private string ContextSummary(ContextPick pick)
+    {
+        if (Snapshot == null || !Queries.HasChinese(Query)) return pick.Gloss;
+        var matched = Snapshot.Groups.SelectMany(g => g.Variants)
+            .FirstOrDefault(v => !v.Provisional && SenseKey(v) == pick.SenseId);
+        return matched?.Sense.EnglishTerm is { Length: > 0 } term ? term + "：" + pick.Gloss : pick.Gloss;
+    }
     // The first model to complete leads the overview until the merge ranks every answer; it stays the
     // lead while its answer stands, so the TL;DR does not change when the other model finishes.
     private LookupModel? overviewLead;
@@ -192,7 +200,7 @@ public sealed class QueryPresentation
     {
         var answered = snapshot.Answers.Where(a => a.Phase != ModelPhase.Streaming && a.Entry is { Found: true, Senses.Length: > 0 }).Select(a => a.Model).ToArray();
         if (overviewLead == null || !answered.Contains(overviewLead)) overviewLead = answered.FirstOrDefault();
-        return Lexi.Core.QuickRead.Create(snapshot.Groups, uncovered, overviewLocal, overviewLead);
+        return Lexi.Core.QuickRead.Create(snapshot.Groups, uncovered, overviewLocal, overviewLead, Queries.HasChinese(Query));
     }
     private QuickReadView Caption(QuickReadView view, string state) => view with
     {
@@ -277,6 +285,9 @@ public sealed class QueryPresentation
             else if (answer.Phase == ModelPhase.Complete && answer.Entry?.Found == false)
                 notices.Add(new(answer.Model.Name + "：" + (string.IsNullOrWhiteSpace(answer.Entry.Note) ? "未返回可靠释义" : answer.Entry.Note), false));
         }
+        if (snapshot.Answers.Any(a => a.Phase != ModelPhase.Streaming && a.Entry is { Found: true } entry &&
+                Queries.HasChinese(entry.Word) && entry.Senses.Any(s => string.IsNullOrEmpty(s.EnglishTerm))))
+            notices.Add(new("旧词条缺少分义项的英译，可点“重新生成”补全。", false));
         var notes = snapshot.Answers.Where(a => a.Entry?.Found == true && !string.IsNullOrWhiteSpace(a.Entry.Note))
             .Select(a => a.Model.Name + "：" + a.Entry!.Note).ToArray();
         // Original dictionary text collapses once definitions exist and reopens when none arrive.
@@ -286,7 +297,7 @@ public sealed class QueryPresentation
 
     // Content identity survives streaming, reordered senses and the final merge.
     public static string SenseKey(SenseCandidate candidate) => Cache.Hash(JsonSerializer.Serialize(
-        new SenseIdentity(candidate.Model, candidate.Sense.Chinese, candidate.Sense.English), Json.Options));
+        new SenseIdentity(candidate.Model, candidate.Sense.Chinese, Lexi.Core.QuickRead.EnglishDefinition(candidate.Sense)), Json.Options));
 
     private static string Provenance(SenseCandidate candidate) => candidate.Provisional ? "释义仍在生成，来源信息尚未完整。" :
         candidate.EvidenceStatus == "source_based" ? "模型参考下列资料整理；释义与例句由模型生成。" :
@@ -305,7 +316,7 @@ public sealed class QueryPresentation
         alternatives ??= [];
         return new(SenseKey(candidate), heading,
             LexicalCoverage.Abbreviation(sense) && sense.Expansion.Length > 0 ? sense.Expansion : "",
-            Lexi.Core.QuickRead.ChineseDefinition(sense), sense.English, sense.Example ?? "", sense.ExampleChinese ?? "",
+            Lexi.Core.QuickRead.ChineseDefinition(sense), Lexi.Core.QuickRead.EnglishDefinition(sense), sense.Example ?? "", sense.ExampleChinese ?? "",
             candidate.Model.Name + " · " + Provenance(candidate), "原始用法标签：" + sense.PartOfSpeech + " · " + sense.Register,
             cited.Select(c => new CitationView(c.Number, $"[{c.Number}] {c.Sense.SourceName}", c.Sense.Definition,
                 string.IsNullOrEmpty(c.Sense.SourceUrl) ? evidence!.Url : c.Sense.SourceUrl)).ToArray(),

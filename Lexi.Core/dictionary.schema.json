@@ -20,6 +20,10 @@
           "partOfSpeech": {
             "type": "string"
           },
+          "englishTerm": {
+            "type": "string",
+            "description": "For a Chinese query, the directly usable English word or short phrase for this specific sense, matching its part of speech and register. Keep the explanatory definition in english. For English queries use an empty string."
+          },
           "english": {
             "type": "string"
           },
@@ -76,7 +80,8 @@
           "expansion",
           "gloss",
           "coreMeaning",
-          "chineseTerm"
+          "chineseTerm",
+          "englishTerm"
         ]
       }
     },

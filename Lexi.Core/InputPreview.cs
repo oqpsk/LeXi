@@ -26,6 +26,14 @@ public static class InputPreview
             var local = (await library.WaitAsync(token)).Lookup(query, settings);
             token.ThrowIfCancellationRequested();
             // Lookup performs exact/indexed-inflection lookup, never prefix completion.
+            if (Queries.HasChinese(query))
+            {
+                foreach (var hit in local)
+                {
+                    var english = QuickRead.LocalEnglishExcerpt(hit);
+                    if (english.Length > 0) return new(query, hit.Entry.Word, english, hit.Dictionary.Name + " · 词典摘录");
+                }
+            }
             foreach (var hit in local)
             {
                 var value = new[] { hit.Entry.Chinese, hit.Entry.English, hit.Entry.Original }
