@@ -44,8 +44,10 @@ done
 # Lexi.Core runs inside the app: iOS cannot start the lexi-host process the Mac app uses.
 "$dotnet" publish "$root/Lexi.Embed/Lexi.Embed.csproj" -c Release -r $rid \
   --source https://api.nuget.org/v3/index.json -o "$work/embed"
+# Xcode links a package's app with swiftc, which leaves the SDK's version out, so the binary would record
+# iOS 26.0, the minimum, as its SDK. Linking with clang, as Xcode does for app projects, records the real one.
 (cd "$root/apple/iOS" && xcodebuild -quiet -scheme LeXiMobile -destination "$destination" -configuration Release \
-  -derivedDataPath "$work/derived" -skipPackagePluginValidation build)
+  -derivedDataPath "$work/derived" -skipPackagePluginValidation build LINKER_DRIVER=clang)
 binary=$work/derived/Build/Products/$products/LeXiMobile
 
 app=$out/LeXi.app
@@ -102,6 +104,16 @@ xcrun actool "$work/Assets.xcassets" --compile "$app" --platform $sdk --minimum-
 /usr/libexec/PlistBuddy -c "Merge $work/icons.plist" "$app/Info.plist" >/dev/null
 cp "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$app/"
 cp -R "$root/licenses" "$app/licenses"
+
+# App Store Connect and iOS read the SDK from the binaries, not from Info.plist, so both must record the
+# one they were built with, and the app iOS 26.0 as its minimum.
+check_recorded() {
+  local found=$(xcrun vtool -show-build "$1" | awk -v key=$2 '$1 == key { print $2 }' | sort -u | xargs)
+  [[ $found == $3 ]] || { echo "${1:t} records $2 “$found” instead of $3." >&2; exit 1 }
+}
+check_recorded "$app/LeXi" sdk $sdk_version
+check_recorded "$app/LeXi" minos 26.0
+check_recorded "$framework/LexiEmbed" sdk $sdk_version
 
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 if [[ $target == device ]]; then

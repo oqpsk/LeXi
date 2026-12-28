@@ -75,7 +75,7 @@ apple/scripts/build-ios.sh --testflight          # 归档、签名并上传到 A
 apple/scripts/build-ios.sh --testflight export   # 只导出 artifacts/ios-testflight/export/LeXi.ipa
 ```
 
-脚本按 Xcode 的方式生成归档（`LeXi.xcarchive`，含 Core 的 dSYM），再由 `xcodebuild -exportArchive -allowProvisioningUpdates` 用 Xcode 登录的账号自动签名：分发证书由 Apple 托管，App Store 描述文件与 App ID 按需创建，无需本地证书或 API 密钥。每次构建使用新的构建号（`yymmdd.HHMM`，UTC，可用 `LEXI_BUILD` 指定），版本号取自 `Directory.Build.props`。Core 以 `LexiEmbed.framework` 放在 Frameworks 中（iOS 只允许从框架加载动态代码），应用与框架写入 Xcode 平时生成的 SDK 信息，并带隐私清单（`PrivacyInfo.xcprivacy`）。
+脚本按 Xcode 的方式生成归档（`LeXi.xcarchive`，含 Core 的 dSYM），再由 `xcodebuild -exportArchive -allowProvisioningUpdates` 用 Xcode 登录的账号自动签名：分发证书由 Apple 托管，App Store 描述文件与 App ID 按需创建，无需本地证书或 API 密钥。每次构建使用新的构建号（`yymmdd.HHMM`，UTC，可用 `LEXI_BUILD` 指定），版本号取自 `Directory.Build.props`。Core 以 `LexiEmbed.framework` 放在 Frameworks 中（iOS 只允许从框架加载动态代码），应用与框架写入 Xcode 平时生成的 SDK 信息，并带隐私清单（`PrivacyInfo.xcprivacy`）。App Store Connect 按程序文件里记录的 SDK 版本决定是否接收；记录与实际构建所用的 SDK 不一致时，脚本会报错停止。
 
 第一次上传前，在 App Store Connect 的 Apps 中新建 iOS App 并选择 Bundle ID `io.github.oqpsk.lexi`。上传后构建经苹果处理即可在 TestFlight 的内部测试中分发；内部测试员须是 App Store Connect 的用户（Users and Access），在 iPhone 的 TestFlight 应用中用自己的 Apple ID 接受邀请即可，无需在设备上登录开发者账号。
 

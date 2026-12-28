@@ -2,6 +2,7 @@
 
 ## Unreleased — major-version preparation
 
+- The iOS app records the SDK it is built with (27.3 with Xcode 27.3) instead of iOS 26.0, its minimum. App Store Connect reads that record and will refuse apps built with an SDK older than iOS 27 from April 2027. `apple/scripts/build-ios.sh` now links the app the way Xcode links app projects, and stops if a finished binary records another SDK or the app another minimum. LeXi still runs on iOS 26.0 and later, and looks and behaves as before on iOS 27.
 - iOS follows the reader's text size and keeps lines readable.
   - **Text size.** The headword, pronunciation, TL;DR, definitions, examples, translations, history, suggestions and the query box now grow and shrink with 设置 → 显示与亮度 → 文字大小; before, only the small labels did, and at larger sizes they outgrew the definitions. At the default size nothing changes.
   - **Width.** On an iPad, or an iPhone on its side, the page, the query box and the status line share one centered column about 700 pt wide.
