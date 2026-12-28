@@ -636,7 +636,7 @@ public sealed partial class QuerySession : IDisposable
         Presentation.ApplySourceEtymology(saved.Etymologies);
         Presentation.RestorePronunciation(saved.Pronunciation);
         if (saved.Online != null) Presentation.ShowOnline(saved.Online, true);
-        Presentation.ApplyAnswers(saved.Result, saved.Evidence);
+        Presentation.ApplyAnswers(Keys.Refresh(saved.Result), saved.Evidence);
         retry = saved.RetryIdentity == null ? null : new(query, saved.Local, saved.Online, saved.Evidence, saved.Result,
             Settings.ForModel(LookupModel.Primary(Settings)), saved.SourceIncomplete, saved.FailedSources, saved.RetryIdentity);
         timing.MarkFirst();

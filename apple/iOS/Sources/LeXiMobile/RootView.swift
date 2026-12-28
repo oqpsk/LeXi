@@ -173,8 +173,7 @@ struct RootView: View {
         } else {
             ScrollView {
                 content
-                    .padding(.horizontal, margin).padding(.top, 4).padding(.bottom, 24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .readingColumn(margin: margin).padding(.top, 4).padding(.bottom, 24)
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: ScrollPlace.self) { ScrollPlace($0) } action: { _, place in scrolled(place) }
@@ -248,8 +247,8 @@ struct RootView: View {
                 QueryActivityMark(activity: page.progress?.activity ?? .idle, size: 14).foregroundStyle(.secondary)
                 Text(status).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, margin + 4).padding(.vertical, 6)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(.horizontal, 4).readingColumn(margin: margin).padding(.vertical, 6)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("查询状态：" + status)
         }
@@ -261,7 +260,7 @@ struct RootView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("查词或翻译", text: $text, selection: $selection, axis: .vertical)
                     .lineLimit(1...4)
-                    .font(.system(size: 18))
+                    .reading(18)
                     .focused($searching)
                     .submitLabel(.search)
                     .textInputAutocapitalization(.never)
@@ -277,7 +276,7 @@ struct RootView: View {
             .padding(.horizontal, 18).padding(.vertical, 13)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26, style: .continuous))
         }
-        .padding(.horizontal, margin).padding(.top, 2).padding(.bottom, 6)
+        .readingColumn(margin: margin).padding(.top, 2).padding(.bottom, 6)
     }
 
     // The preview of what is being typed sits below the suggestions, so the list a finger is
@@ -291,7 +290,7 @@ struct RootView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, margin).padding(.top, 6)
+            .readingColumn(margin: margin).padding(.top, 6)
         }
     }
 
@@ -349,7 +348,7 @@ struct RootView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(store.suggestions.prefix(6).enumerated()), id: \.offset) { _, word in
                     Button { setText(word); submit(word) } label: {
-                        Text(word).font(LexiTheme.lexical(18))
+                        Text(word).reading(18, design: .serif)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 18).padding(.vertical, 11)
                             .contentShape(.rect)
@@ -491,7 +490,7 @@ struct HistoryView: View {
         Button { open(entry) } label: {
             HStack(spacing: 12) {
                 Text(entry.preview)
-                    .font(entry.translation ? .system(size: 17) : LexiTheme.lexical(19))
+                    .reading(entry.translation ? 17 : 19, design: entry.translation ? .default : .serif)
                     .lineLimit(1).foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 Text(entry.kind).font(.caption).foregroundStyle(.secondary)
@@ -515,7 +514,7 @@ struct InputPreviewCard: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             QuickReadBadge()
-            Text(verbatim: message).font(.system(size: 16, weight: .medium))
+            Text(verbatim: message).reading(16, weight: .medium)
                 .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
@@ -574,8 +573,7 @@ private struct PageSnapshot: View, Equatable {
                 if let page, page.kind != .home { EntryView(store: store, speech: speech, shown: page) }
                 else { HistoryView(store: store) { _ in } }
             }
-            .padding(.horizontal, margin).padding(.top, 4).padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .readingColumn(margin: margin).padding(.top, 4).padding(.bottom, 24)
         }
         .scrollPosition($position)
         .onChange(of: offset) { _, y in position.scrollTo(y: y) }

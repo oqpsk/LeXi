@@ -30,6 +30,8 @@ struct EntryView: View {
                 ResultProgressBar(progress: view.progress, generation: view.progressGeneration) {
                     speech.stop(); Task { await store.retryFailed() }
                 }
+                // One row of fixed height: the largest sizes would not fit it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if !view.wordForms.isEmpty { WordFormsView(rows: view.wordForms) }
             if view.kind == .translation {
@@ -49,12 +51,21 @@ struct HeadingRow: View {
     @Bindable var store: LexiStore
     var speech: SpeechController
     @State private var showEtymology = false
+    @ScaledMetric(relativeTo: .title3) private var iconScale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var textSize
+    private var longWord: Bool {
+        !textSize.isAccessibilitySize && view.kind != .translation && (12...28).contains(view.heading.count) &&
+            !view.heading.unicodeScalars.contains { $0.properties.isWhitespace || $0.properties.isIdeographic }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(view.heading)
-                    .font(view.kind == .translation ? .system(size: 26, weight: .bold) : LexiTheme.lexical(34, weight: .bold))
+                    .reading(view.kind == .translation ? 26 : 34, weight: .bold, design: view.kind == .translation ? .default : .serif, relativeTo: .largeTitle)
+                    // A long word shrinks to stay whole. Phrases wrap, and so does everything at the
+                    // accessibility sizes, where shrinking would undo what the reader asked for.
+                    .lineLimit(longWord ? 1 : nil).minimumScaleFactor(longWord ? 0.45 : 1)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
@@ -63,15 +74,15 @@ struct HeadingRow: View {
                         let playing = speech.speakingID == "heading"
                         Button { speech.toggle(view.speechText, using: store) } label: {
                             // The speaker keeps its place while the waveform plays over it, so nothing beside it moves.
-                            Image(systemName: "speaker.wave.2.fill").font(.system(size: 19)).opacity(playing ? 0 : 1)
-                                .overlay { if playing { SpeechWaveform(animate: speech.audioPlaying, size: 20).foregroundStyle(LexiTheme.speechAccent) } }
+                            Image(systemName: "speaker.wave.2.fill").reading(19, relativeTo: .title3).opacity(playing ? 0 : 1)
+                                .overlay { if playing { SpeechWaveform(animate: speech.audioPlaying, size: iconScale * 20).foregroundStyle(LexiTheme.speechAccent) } }
                         }
                         .accessibilityLabel(playing ? "停止合成发音" : "播放合成发音")
                     }
                     if !view.etymology.isEmpty {
                         Button { showEtymology = true } label: {
                             RosettaStone().stroke(style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                                .frame(width: 17, height: 21).contentShape(.rect)
+                                .frame(width: iconScale * 17, height: iconScale * 21).contentShape(.rect)
                         }
                         .accessibilityLabel("查看词源")
                     }
@@ -82,7 +93,7 @@ struct HeadingRow: View {
             if !view.pronunciation.text.isEmpty {
                 HStack(spacing: 8) {
                     Text(view.pronunciation.text)
-                        .font(view.kind == .translation ? .system(size: 15) : LexiTheme.lexical(18))
+                        .reading(view.kind == .translation ? 15 : 18, design: view.kind == .translation ? .default : .serif, relativeTo: .title)
                         .foregroundStyle(.secondary)
                     if !view.pronunciation.label.isEmpty {
                         Text(view.pronunciation.label.trimmingCharacters(in: .whitespaces))
@@ -123,12 +134,13 @@ struct EtymologySheet: View {
 
 struct WordFormsView: View {
     let rows: [WordFormRow]
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 16
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 FlowLayout(spacing: 14, lineSpacing: 4) {
                     ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
-                        Text("\(Text(cell.label + "  ").font(.caption).foregroundStyle(.secondary))\(Text(cell.spelling).font(LexiTheme.lexical(16, weight: cell.matches ? .semibold : .regular)))")
+                        Text("\(Text(cell.label + "  ").font(.caption).foregroundStyle(.secondary))\(Text(cell.spelling).font(LexiTheme.lexical(size, weight: cell.matches ? .semibold : .regular)))")
                             .contextMenu { Button { copyToPasteboard(cell.copyText) } label: { Label("拷贝词形", systemImage: "doc.on.doc") } }
                     }
                 }
@@ -142,7 +154,7 @@ struct QuickReadCard: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             QuickReadBadge()
-            Text(quickRead.text).font(.system(size: 17, weight: .medium)).textSelection(.enabled)
+            Text(quickRead.text).reading(17, weight: .medium).textSelection(.enabled)
             if quickRead.showState { Text(quickRead.state).font(.caption).foregroundStyle(.secondary) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -167,7 +179,7 @@ struct TranslationCard: View {
                     Text(translation.source).font(.subheadline).foregroundStyle(.secondary)
                 }
                 ForEach(Array(translation.paragraphs.enumerated()), id: \.offset) { index, paragraph in
-                    SpeakableText(id: "translation:\(index)", text: paragraph, font: .system(size: 17), service: store)
+                    SpeakableText(id: "translation:\(index)", text: paragraph, service: store).reading(17)
                 }
                 if !translation.note.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text(translation.note).font(.callout).foregroundStyle(.secondary)
@@ -185,11 +197,10 @@ struct TranslationCard: View {
 }
 
 // Touch screens have no hover, so a long press offers 朗读 (or 停止朗读) and 拷贝; the block being
-// read is tinted pale gold, as on the desktop. VoiceOver offers the same action.
+// read is tinted pale gold, as on the desktop. VoiceOver offers the same action. The font is the caller's.
 struct SpeakableText: View {
     let id: String
     let text: String
-    let font: Font
     var style: AnyShapeStyle = AnyShapeStyle(.primary)
     let service: any SpeechService
     @Environment(SpeechController.self) private var speech: SpeechController?
@@ -197,7 +208,6 @@ struct SpeakableText: View {
     var body: some View {
         let playing = speech?.speakingID == id
         Text(text)
-            .font(font)
             .foregroundStyle(style)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 6).padding(.vertical, 3)

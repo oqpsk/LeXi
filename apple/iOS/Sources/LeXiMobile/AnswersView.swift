@@ -52,11 +52,13 @@ private struct Row<Content: View>: View {
 
 struct SenseHeadingText: View {
     let heading: SenseHeading
+    @ScaledMetric(relativeTo: .subheadline) private var partSize: CGFloat = 17
+    @ScaledMetric(relativeTo: .subheadline) private var formSize: CGFloat = 15
     var body: some View {
         var text = Text(heading.prefix + "  ").monospacedDigit().foregroundStyle(.tertiary)
         // The part of speech stands out in pale gold, as on Windows and macOS.
-        text = Text("\(text)\(Text(heading.partOfSpeech).font(LexiTheme.lexical(17)).italic().foregroundStyle(LexiTheme.gold))")
-        if !heading.form.isEmpty { text = Text("\(text)\(Text("  " + heading.form).font(LexiTheme.lexical(15)).italic())") }
+        text = Text("\(text)\(Text(heading.partOfSpeech).font(LexiTheme.lexical(partSize)).italic().foregroundStyle(LexiTheme.gold))")
+        if !heading.form.isEmpty { text = Text("\(text)\(Text("  " + heading.form).font(LexiTheme.lexical(formSize)).italic())") }
         if !heading.usage.isEmpty { text = Text("\(text)\(Text("  " + heading.usage))") }
         if heading.abbreviation { text = Text("\(text)\(Text("  缩写"))") }
         if heading.provisional { text = Text("\(text)\(Text(" · 生成中"))") }
@@ -70,10 +72,10 @@ struct SenseContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if !sense.expansion.isEmpty {
-                Text(sense.expansion).font(LexiTheme.lexical(16)).foregroundStyle(.secondary)
+                Text(sense.expansion).reading(16, design: .serif).foregroundStyle(.secondary)
             }
-            SpeakableText(id: sense.key + ":chinese", text: sense.chinese, font: .system(size: 18), service: store)
-            SpeakableText(id: sense.key + ":english", text: sense.english, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
+            SpeakableText(id: sense.key + ":chinese", text: sense.chinese, service: store).reading(18)
+            SpeakableText(id: sense.key + ":english", text: sense.english, style: AnyShapeStyle(.secondary), service: store).reading(16)
             DisclosureBar(sense: sense, store: store)
         }
     }
@@ -101,8 +103,8 @@ struct DisclosureBar: View {
             .padding(.top, 4)
             if hasExamples && store.isOpen(examplesKey) {
                 DetailBody {
-                    if !sense.example.isEmpty { SpeakableText(id: sense.key + ":example", text: sense.example, font: LexiTheme.lexical(16).italic(), service: store) }
-                    if !sense.exampleChinese.isEmpty { SpeakableText(id: sense.key + ":exampleChinese", text: sense.exampleChinese, font: LexiTheme.chineseExample(16), service: store) }
+                    if !sense.example.isEmpty { SpeakableText(id: sense.key + ":example", text: sense.example, service: store).italic().reading(16, design: .serif) }
+                    if !sense.exampleChinese.isEmpty { SpeakableText(id: sense.key + ":exampleChinese", text: sense.exampleChinese, service: store).font(LexiTheme.chineseExample(16)) }
                 }
             }
             if sourcesOpen {
@@ -142,9 +144,9 @@ struct ReferenceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(reference.caption).font(.callout).foregroundStyle(.secondary)
-            if !reference.expansion.isEmpty { Text(reference.expansion).font(LexiTheme.lexical(16)).foregroundStyle(.secondary) }
-            SpeakableText(id: reference.key + ":chinese", text: reference.chinese, font: .system(size: 18), service: store)
-            SpeakableText(id: reference.key + ":english", text: reference.english, font: .system(size: 16), style: AnyShapeStyle(.secondary), service: store)
+            if !reference.expansion.isEmpty { Text(reference.expansion).reading(16, design: .serif).foregroundStyle(.secondary) }
+            SpeakableText(id: reference.key + ":chinese", text: reference.chinese, service: store).reading(18)
+            SpeakableText(id: reference.key + ":english", text: reference.english, style: AnyShapeStyle(.secondary), service: store).reading(16)
             Disclosure(label: "参考资料", key: reference.key, store: store) {
                 Text(reference.sourceNote).font(.callout).foregroundStyle(.secondary)
                 SourceLink(reference.sourceName, url: reference.sourceUrl)
@@ -242,8 +244,8 @@ struct LocalSourceCard: View {
                 SourceLink("词典来源", url: source.sourceUrl)
             }
             if !source.headword.isEmpty { Text(source.headword).font(.callout).foregroundStyle(.secondary) }
-            if !source.chinese.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(source.chinese).font(.system(size: 16)).textSelection(.enabled) }
-            if !source.english.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(source.english).font(.system(size: 16)).foregroundStyle(.secondary).textSelection(.enabled) }
+            if !source.chinese.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(source.chinese).reading(16).textSelection(.enabled) }
+            if !source.english.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text(source.english).reading(16).foregroundStyle(.secondary).textSelection(.enabled) }
             if !source.original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 DisclosureGroup("完整原始条目", isExpanded: $showOriginal) { Text(source.original).font(.callout).textSelection(.enabled).padding(.top, 4) }
                     .font(.callout).tint(.secondary)
@@ -256,6 +258,7 @@ struct LocalSourceCard: View {
 struct OnlineSourceView: View {
     let view: QueryView
     @Bindable var store: LexiStore
+    @ScaledMetric(relativeTo: .body) private var exampleSize: CGFloat = 15
     var body: some View {
         if let online = view.online {
             DisclosureGroup(isExpanded: $store.onlineExpanded) {
@@ -263,9 +266,9 @@ struct OnlineSourceView: View {
                     ForEach(Array(online.senses.enumerated()), id: \.offset) { index, sense in
                         if index > 0 { Spacer().frame(height: 8) }
                         Text(sense.label).font(.subheadline).foregroundStyle(.secondary)
-                        Text(sense.definition).font(.system(size: 16)).textSelection(.enabled)
+                        Text(sense.definition).reading(16).textSelection(.enabled)
                         ForEach(Array(sense.examples.enumerated()), id: \.offset) { _, example in
-                            Text(example.text).font(example.chinese ? LexiTheme.chineseExample(15) : LexiTheme.lexical(15)).italic()
+                            Text(example.text).font(example.chinese ? LexiTheme.chineseExample(15) : LexiTheme.lexical(exampleSize)).italic()
                                 .foregroundStyle(.secondary).textSelection(.enabled)
                         }
                     }

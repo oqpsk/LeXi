@@ -27,8 +27,7 @@ struct LeXiMobileApp: App {
             store.failToStart("未找到内置的查询服务。请重新安装 LeXi。")
             return
         }
-        await store.start(transport: transport)
-        await ModelKeys.sendAll(to: store)
+        await store.start(transport: transport) { await ModelKeys.sendAll(to: store) }
         // For UI checks and screenshots: `-LexiLookup <text>` looks something up at launch.
         if let query = UserDefaults.standard.string(forKey: "LexiLookup"), !query.isEmpty { await store.submit(query) }
     }
