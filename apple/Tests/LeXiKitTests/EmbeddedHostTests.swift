@@ -15,8 +15,10 @@ struct EmbeddedHost {
         let transport = EmbeddedTransport(library: library, assets: library.deletingLastPathComponent().appending(path: "assets"),
                                           data: try #require(Fixture.dictionary), user: user)
         let store = LexiStore()
-        await store.start(transport: transport)
-        #expect(store.phase == .ready)
+        // Keys are in place before a lookup is accepted, so one asked for at launch finds them.
+        var prepared = false
+        await store.start(transport: transport) { prepared = store.phase == .starting ? await store.setKey("openai", "synthetic-embedded-key") : false }
+        #expect(store.phase == .ready && prepared)
         await store.submit("walked")
         #expect(store.view.kind == .dictionary && store.view.local.first?.chinese == "步行")
         #expect(store.view.wordForms.first?.cells.first?.spelling == "walked → walk")

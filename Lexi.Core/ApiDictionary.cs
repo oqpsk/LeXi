@@ -21,6 +21,15 @@ public sealed class ApiKeys
     public bool Has(string provider) => keys.ContainsKey(provider);
     public string For(string provider) => keys.TryGetValue(provider, out var key) ? key :
         throw new InvalidOperationException($"请在“设置 → 模型服务”中填写 {ApiDictionary.ServiceName(provider)} API Key。");
+
+    // A saved result keeps the reason a model failed. "Add a key" is out of date once there is one, so the
+    // reopened page points to the retry instead; also for results saved with an earlier wording.
+    internal LookupSnapshot Refresh(LookupSnapshot result) => result with
+    {
+        Answers = result.Answers.Select(a => a.Phase == ModelPhase.Failed && Has(a.Model.Provider) &&
+            a.Error.StartsWith("请在") && a.Error.Contains("填写") && a.Error.EndsWith("API Key。")
+                ? a with { Error = "上次查询时还没有 API Key，点“重试未完成”即可补上。" } : a).ToArray()
+    };
 }
 
 // Model access with the user's own API keys, for platforms without the official subscription
@@ -148,10 +157,10 @@ public sealed class ApiDictionary(string assetFolder, HttpMessageHandler? handle
         var service = ServiceName(provider);
         return (int)status switch
         {
-            401 or 403 => $"{service} API Key 无效或没有权限，请在设置 → 模型中检查。",
-            404 => $"{service} 找不到所选模型，请在设置 → 模型中重新选择。",
+            401 or 403 => $"{service} API Key 无效或没有权限，请在设置 → 模型服务中检查。",
+            404 => $"{service} 找不到所选模型，请在设置 → 查询与模型中重新选择。",
             429 => $"{service} 请求过于频繁或额度不足，请稍后重试或检查账户额度。",
-            400 when body.Contains("model", StringComparison.OrdinalIgnoreCase) => $"{service} 不接受所选模型，请在设置 → 模型中重新选择。",
+            400 when body.Contains("model", StringComparison.OrdinalIgnoreCase) => $"{service} 不接受所选模型，请在设置 → 查询与模型中重新选择。",
             >= 500 => $"{service} 暂时不可用，请稍后重试。",
             _ => $"{service} 未完成查询（HTTP {(int)status}）。"
         };

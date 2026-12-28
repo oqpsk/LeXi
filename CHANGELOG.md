@@ -2,6 +2,11 @@
 
 ## Unreleased — major-version preparation
 
+- iOS follows the reader's text size and keeps lines readable.
+  - **Text size.** The headword, pronunciation, TL;DR, definitions, examples, translations, history, suggestions and the query box now grow and shrink with 设置 → 显示与亮度 → 文字大小; before, only the small labels did, and at larger sizes they outgrew the definitions. At the default size nothing changes.
+  - **Width.** On an iPad, or an iPhone on its side, the page, the query box and the status line share one centered column about 700 pt wide.
+  - **Long words.** A long headword such as "incomprehensibility" shrinks slightly to stay on one line instead of breaking in the middle, and a word form wider than the screen wraps instead of pushing the page past its edges. At the accessibility sizes headwords keep their size and wrap.
+- API keys reach Core before the first lookup on iOS, so a lookup asked for as LeXi opens, from a link for example, does not fail for want of a key that is saved on the device. A saved page whose model had no key at the time offers 重试未完成 once there is one, instead of asking for the key again. Messages about a rejected key or a missing model name the iOS settings pages that fix them.
 - On iOS, Return in the query box looks the query up wherever the cursor is. Moving the cursor back to fix a letter and pressing Return used to add a line break, and Return with the query selected (after coming back to LeXi) cleared it; both now look up the text as it is. Pasted paragraphs keep their line breaks for translation.
 - iOS is ready for a new word whenever you come back. Returning to LeXi from another app focuses the query box with its text selected, so typing replaces it, while the page you were reading stays put; Control Center or a banner over LeXi does not count, and an open settings or welcome sheet keeps the focus. A page reopened after iOS closed LeXi opens the same way, with the keyboard up.
 - macOS settings open in a window that can be resized, 900 × 760 at first, and remember their size. The traffic lights sit inside the sidebar on one row with the sidebar button, as in System Settings, and the toolbar names the page shown. ⌘, and 设置… in the app menu open it as before.

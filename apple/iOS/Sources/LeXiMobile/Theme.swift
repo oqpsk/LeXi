@@ -25,6 +25,36 @@ extension View {
     func contentGroup(cornerRadius: CGFloat = 22) -> some View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: cornerRadius, style: .continuous))
     }
+
+    // Reading text at its design size, which follows the reader's text size from there.
+    func reading(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default, relativeTo style: Font.TextStyle = .body) -> some View {
+        modifier(ReadingFont(size: size, weight: weight, design: design, style: style))
+    }
+
+    // One centered column, no wider than is comfortable to read on an iPad or a phone on its side.
+    func readingColumn(margin: CGFloat) -> some View { modifier(ReadingColumn(margin: margin)) }
+}
+
+private struct ReadingFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight, design: Font.Design
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight; self.design = design
+    }
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: weight, design: design)) }
+}
+
+private struct ReadingColumn: ViewModifier {
+    let margin: CGFloat
+    // Larger text needs a wider column for as many words on a line.
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 700
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, margin)
+            .frame(maxWidth: width + 2 * margin)
+            .frame(maxWidth: .infinity)
+    }
 }
 
 // The TL;DR mark: a pale-pink rounded square with stacked dark letterforms.
@@ -64,14 +94,18 @@ struct FlowLayout: Layout {
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (index, origin) in arrange(width: bounds.width, subviews: subviews).origins.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: fit(subviews[index], bounds.width))
         }
+    }
+    // An item wider than the whole line, such as a long word at a large text size, wraps inside it.
+    private func fit(_ subview: LayoutSubview, _ width: CGFloat) -> ProposedViewSize {
+        subview.sizeThatFits(.unspecified).width > width ? ProposedViewSize(width: width, height: nil) : .unspecified
     }
     private func arrange(width: CGFloat, subviews: Subviews) -> (origins: [CGPoint], size: CGSize) {
         var origins: [CGPoint] = []
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = subview.sizeThatFits(fit(subview, width))
             if x > 0, x + size.width > width { x = 0; y += line + lineSpacing; line = 0 }
             origins.append(CGPoint(x: x, y: y))
             x += size.width + spacing

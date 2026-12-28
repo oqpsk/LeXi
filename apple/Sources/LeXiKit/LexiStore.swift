@@ -40,7 +40,9 @@ public final class LexiStore {
     }
 #endif
 
-    public func start(transport: any HostTransport) async {
+    // `prepare` runs before the first lookup is accepted: iOS hands over its model API keys there, so
+    // a lookup asked for at launch does not fail for want of a key saved on the device.
+    public func start(transport: any HostTransport, prepare: @MainActor () async -> Void = {}) async {
         let client = HostClient(transport: transport) { [weak self] event in
             Task { @MainActor in self?.handle(event) }
         }
@@ -53,6 +55,7 @@ public final class LexiStore {
             }
             version = info.version; settings = info.settings
             receive(info.view)
+            await prepare()
             phase = .ready
             await refreshHistory()
         } catch {

@@ -61,8 +61,8 @@ internal static class ApiChecks
             catch (Exception e) when (e is InvalidOperationException or IOException) { return e.Message; }
         }
         var unauthorized = await Failure(_ => new(HttpStatusCode.Unauthorized) { Content = new StringContent("{\"error\":{\"message\":\"secret-detail " + Key + "\"}}") });
-        Check(unauthorized == "OpenAI API Key 无效或没有权限，请在设置 → 模型中检查。", "a rejected key is reported without the provider's message or the key");
-        Check(await Failure(_ => new(HttpStatusCode.NotFound), "anthropic") == "Anthropic 找不到所选模型，请在设置 → 模型中重新选择。" &&
+        Check(unauthorized == "OpenAI API Key 无效或没有权限，请在设置 → 模型服务中检查。", "a rejected key is reported without the provider's message or the key");
+        Check(await Failure(_ => new(HttpStatusCode.NotFound), "anthropic") == "Anthropic 找不到所选模型，请在设置 → 查询与模型中重新选择。" &&
             (await Failure(_ => new(HttpStatusCode.TooManyRequests))).Contains("额度") &&
             await Failure(_ => throw new HttpRequestException("socket detail")) == "无法连接 OpenAI，请检查网络后重试。",
             "missing models, rate limits and network failures have their own wording");
@@ -112,10 +112,11 @@ internal static class ApiChecks
         Directory.CreateDirectory(user);
         File.WriteAllText(Path.Combine(user, "settings.json"), "{\"provider\":\"openai\",\"model\":\"gpt-6-luna\",\"secondaryProvider\":\"anthropic\",\"secondaryModel\":\"claude-haiku-5-5\",\"mergeSenses\":false}");
         var services = new Network();
+        var asked = "serendipity";
         services.Reply = _ => services.Requests[^1].Uri switch
         {
-            "https://api.openai.com/v1/responses" => OpenAi(Entry("serendipity", "机缘巧合：偶然发现珍贵之物。")),
-            "https://api.anthropic.com/v1/messages" => Anthropic(Entry("serendipity", "意外之喜：意外遇到的好事。")),
+            "https://api.openai.com/v1/responses" => OpenAi(Entry(asked, "机缘巧合：偶然发现珍贵之物。")),
+            "https://api.anthropic.com/v1/messages" => Anthropic(Entry(asked, "意外之喜：意外遇到的好事。")),
             _ => new(HttpStatusCode.NotFound)
         };
         using (var session = new QuerySession(new(assets, Path.GetFullPath(fixture), user), network: services))
@@ -128,11 +129,20 @@ internal static class ApiChecks
                 services.Requests.Single(r => r.Uri.Contains("openai")).Authorization == "Bearer " + Key &&
                 services.Requests.Single(r => r.Uri.Contains("anthropic")).Headers["x-api-key"] == Key + "-anthropic",
                 "a session sends each model to its own API with its own key and shows both answers");
-            session.Keys.Set("anthropic", "");
+            session.Keys.Set("anthropic", ""); asked = "serendipitous";
             await session.SubmitAsync("serendipitous", force: true);
             var notices = session.View.Answers?.Notices.Select(n => n.Text).ToArray() ?? [];
             Check(notices.Any(n => n.Contains("Anthropic API Key")) && !string.Join("\n", notices).Contains(Key),
                 "a missing key fails only that model, with a notice naming the key to add");
+            await session.SubmitAsync("serendipitous");
+            Check(session.View.Answers!.Notices.Any(n => n.Text.Contains("填写 Anthropic API Key")), "a reopened result still asks for a key that is still missing");
+            session.Keys.Set("anthropic", Key + "-anthropic");
+            await session.SubmitAsync("serendipitous");
+            notices = session.View.Answers?.Notices.Select(n => n.Text).ToArray() ?? [];
+            Check(session.View.CanRetry && notices.Any(n => n.Contains("重试未完成")) && !notices.Any(n => n.Contains("请在")),
+                "once the key is added, a reopened result offers the retry instead of asking for the key again");
+            await session.RetryFailedAsync();
+            Check(!session.View.CanRetry && session.View.Answers!.Notices.All(n => !n.Text.Contains("API Key")), "the retry completes the model that had no key");
         }
         Console.WriteLine($"{count} API checks passed without contacting any service");
     }
